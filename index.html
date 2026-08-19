@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <title>视频</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #111;
+      color: #f5f5f5;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      overflow: hidden;
+      background: #111;
+    }
+
+    video {
+      display: block;
+      width: 100vw;
+      height: 100svh;
+      background: #000;
+      object-fit: cover;
+    }
+
+    #soundHint {
+      position: fixed;
+      left: 50%;
+      bottom: 10vh;
+      transform: translateX(-50%);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      font-size: 14px;
+      white-space: nowrap;
+      pointer-events: none;
+      transition: opacity 0.6s;
+      z-index: 10;
+    }
+
+    #soundHint.hidden { opacity: 0; }
+  </style>
+</head>
+<body>
+  <video autoplay muted loop playsinline preload="auto">
+    <source src="video.mp4" type="video/mp4">
+    你的浏览器不支持视频播放。
+  </video>
+  <audio id="bgm" src="bgm.mp3" loop preload="auto"></audio>
+  <div id="soundHint">🔊 点击屏幕开启声音</div>
+  <script>
+    const video = document.querySelector('video');
+    const audio = document.getElementById('bgm');
+    const hint = document.getElementById('soundHint');
+
+    function tryPlay(media) {
+      const p = media.play();
+      if (p !== undefined) p.catch(() => {});
+    }
+
+    let soundEnabled = false;
+    let soundEnabledAt = -1000; // 桌面端若自动出声成功，首次点击可直接切换播放
+
+    // 打开页面立即尝试自动播放
+    tryPlay(video); // muted 视频：手机浏览器放行
+    tryPlay(audio); // 带声音的音频：电脑浏览器部分放行，手机浏览器一律拦截
+
+    // 声音真正开始播放后：隐藏提示、移除首次触摸监听
+    function onAudioPlaying() {
+      soundEnabled = true;
+      soundEnabledAt = performance.now();
+      hint.classList.add('hidden');
+      document.removeEventListener('touchstart', enableSound);
+      document.removeEventListener('click', enableSound);
+    }
+    audio.addEventListener('playing', onAudioPlaying);
+
+    // 手机浏览器规定：必须用户先触摸屏幕才允许出声
+    // 第一次触摸/点击屏幕时开启声音
+    function enableSound() {
+      soundEnabled = true;
+      soundEnabledAt = performance.now();
+      tryPlay(audio);
+      tryPlay(video); // 若视频自动播放被拦截（如 iOS 低电量模式），此时一并恢复
+      document.removeEventListener('touchstart', enableSound);
+      document.removeEventListener('click', enableSound);
+    }
+    document.addEventListener('touchstart', enableSound);
+    document.addEventListener('click', enableSound);
+
+    // 点击画面：整体播放 / 暂停
+    video.addEventListener('click', () => {
+      if (!soundEnabled) { enableSound(); return; }
+      // 第一次点击只负责开启声音，不切换播放
+      if (performance.now() - soundEnabledAt < 400) return;
+      if (video.paused) { tryPlay(video); tryPlay(audio); }
+      else { video.pause(); audio.pause(); }
+    });
+  </script>
+</body>
+</html>
